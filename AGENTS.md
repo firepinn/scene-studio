@@ -26,6 +26,8 @@ be installed next to it; `migrate.py` imports data from Scene Presets (domain `s
   - `gradient.py` - gradient lamps (Hue Signe, Play gradient … in Zigbee2MQTT): found via
     `+/bridge/devices`, mapped to light entities by the IEEE address in the device identifiers;
     `apply_preset` sends them all preset colors as `gradient` over MQTT (option `gradient`, default true)
+    WLED segment lights are gradient lamps too (`wled.py`, see there); a gradient that could not be sent
+    falls back to the normal one-color `light.turn_on`
     Zigbee2MQTT reads gradient hex colors as **linear Wide RGB D65 without gamma** (and reports them
     in reverse order): `_hex()` converts xy the same way, never via `color_xy_to_RGB` (pale colors)
   - `music_scenes.py` - music scenes: saved scenes with the preset Music (`MUSIC_PRESET_ID`) take the
@@ -51,6 +53,13 @@ be installed next to it; `migrate.py` imports data from Scene Presets (domain `s
     group as one light. The scene editor offers both kinds under *Light groups*.
   - `wled.py` - WLED presets per light (4.0, `light_presets`): the preset select of a WLED device is found over
     the device of the light (entity registry, never by name); a preset replaces color and brightness like an effect.
+    Gradients on WLED segments (`WledGradients`, called by `gradient.py`): segment lights have the unique id
+    `<mac>_<segment>`, the host comes from the WLED config entry (only when it is loaded). The HA WLED light sets
+    only the first color slot, so the colors go to `http://<host>/json/state`: effect 65 Palette, palette 4
+    "* Color Gradient" (built from all 3 slots, slot 3 at the start of the strip: `color_slots` reverses them,
+    2 colors get their blend in the middle slot), sliders sx/ix/c1/o1/o2 set every time. Room canvas strips
+    keep their order (`ordered`). One-color presets set effect `Solid` through `light.turn_on`
+    (presets.py), so deep colors apply; such a change of effect is not soft-faded.
   - music option `keep_on` (4.1, `music_scenes.py`): when the music stops the session stays and waits (`waiting`),
     the color loop is stopped, the lights are not restored; the next cover starts the lights again.
   - `cover_rules.py` - effects / WLED presets by cover color (4.0, music scenes, `music.color_rules`): ten color

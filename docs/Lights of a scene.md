@@ -85,6 +85,40 @@ the lamps then get one color like any other lamp. Without Zigbee2MQTT (e.g. Hue 
 The colors of the gradient are exactly the colors of the preset, as saturated as on the other lamps.
 (Up to 3.3, gradients came out pale: Zigbee2MQTT reads gradient colors without the usual sRGB gamma.)
 
+### WLED strips
+
+Segments of [WLED](https://kno.wled.ge/) strips (the light entities of the WLED integration) are
+gradient lamps too. The light entity of WLED sets only the first of the three color slots of a
+segment, so Scene Studio sends the colors to the WLED JSON API of the device, at the host of its WLED
+integration (only while that integration is loaded). The segment gets the effect **Palette** with the
+palette **\* Color Gradient**, which blends its three color slots along the strip:
+
+- **Colors:** the three colors of the preset that differ most (a color the preset repeats counts
+  once), the most different one in the middle, so two similar colors never merge into one long piece
+  of the strip. They run along the strip in the order of the preset. A preset with two colors fills
+  the middle slot with their blend. A strip placed on the [room canvas](Room%20canvas.md) keeps the
+  colors of its place, from start to end.
+- **Sliders:** the palette stands still, along the strip (rotation 0), shown once without blending back
+  to its first color at the end (size 120 of 255: the effect would otherwise wrap the last part of
+  the palette back to the start). They are set every time, because a segment keeps the sliders of
+  earlier effects.
+- **Brightness and transition:** a strip with several segments gets a gradient and a brightness per
+  segment; a strip with one segment takes the brightness for the whole device. The transition of the
+  scene is used for this change only.
+- **One color:** presets with one color switch a segment to the effect **Solid** through the WLED
+  integration, so the gradient of the last scene does not stay around the new color. Deep colors
+  apply as on other lights; [soft fade](Soft%20fade.md) applies once the segment shows Solid (the
+  switch from a gradient to Solid itself is not faded).
+- **Fallback:** if WLED cannot be reached, the segment gets its one color through the WLED integration
+  instead (logged once per device). An unavailable segment is not sent a gradient.
+
+A WLED preset or an effect chosen for the light ([WLED presets](#wled-presets),
+[Effects of a light](#effects-of-a-light)) still wins over the gradient. The main light of a strip
+with several segments (brightness only) is not a gradient lamp. `gradient: false` gives WLED
+segments one color as before.
+
+Tested with WLED 16.0.1 on 1D strips; the slider meanings are those of WLED 0.15 and later.
+
 ## Effects of a light
 
 A lamp can show its own **effect** instead of the colors of the preset, e.g. a Nanoleaf, Govee or

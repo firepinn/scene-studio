@@ -2,6 +2,8 @@
 # gradient lamps get the preset colors as gradient (gradient.py), main and accent lights of music
 # scenes take their colors from their own part of the preset (roles, pools), soft fade (3.8) for
 # lights that jump to a new color instead of fading (soft_fade.py), options for deep colors (3.9, deep_color).
+# Modified by firepinn (2026): WLED segments are gradient lamps (wled.py) and get the effect Solid for
+# one color; a gradient that could not be sent falls back to the normal one-color call.
 
 import voluptuous as vol
 import asyncio
@@ -12,6 +14,7 @@ from .color_temperature import find_closest_ct_match
 from .util import light_brightness_for, resolve_entity_ids
 from .const import DOMAIN
 from .gradient import gradient_colors
+from . import wled
 from .data import find_data
 
 _LOGGER = logging.getLogger(__name__)
@@ -132,20 +135,29 @@ async def apply_preset(
         brightness_support = "brightness" in supported_color_modes
 
         gradients = runtime.gradient if gradient and runtime is not None else None
-        if color_support and gradients is not None and len(preset_colors) > 1 and gradients.is_gradient(entity_id):
+        # an unavailable lamp gets the normal call: a gradient would only wait for the timeout
+        available = hass_state.state != "unavailable"
+        if (color_support and available and gradients is not None and len(preset_colors) > 1
+                and gradients.is_gradient(entity_id)):
             # A gradient lamp shows all colors of the preset, starting with the one it would get
-            tasks.append(gradients.async_apply(
-                entity_id,
-                placed.get(entity_id, {}).get("strip") or gradient_colors(preset_colors, next_color),
-                light_params["brightness"], transition,
+            strip = placed.get(entity_id, {}).get("strip")
+            tasks.append(_gradient_or_one_color(
+                hass, gradients, strip or gradient_colors(preset_colors, next_color), bool(strip),
+                light_params, next_color, brighten_deep, lighten_deep,
             ))
             continue
 
+        solid = False
         if color_support:
             # deep colors (3.9): more brightness and/or some white for colors that give little light
             light_params["xy_color"], light_params["brightness"] = deep_color(
                 next_color, light_params["brightness"], brighten_deep, lighten_deep,
             )
+            # a WLED segment showing a gradient or another effect switches to Solid for one color
+            solid = (available and gradients is not None and hass_state.attributes.get("effect") != wled.FX_SOLID
+                     and gradients.needs_solid(entity_id))
+            if solid:
+                light_params["effect"] = wled.FX_SOLID
         elif temp_support:
             light_params["color_temp_kelvin"] = find_closest_ct_match(next_color[0], next_color[1])
         elif brightness_support:
@@ -154,7 +166,8 @@ async def apply_preset(
             continue # Not turning on the light since it neither supports color nor color temperature and not even dimming
 
         soft = find_data(hass)
-        if soft is not None and soft.soft_fade.fade(light_params):
+        # a change of effect is not faded: the steps would run on the gradient of the last scene
+        if not solid and soft is not None and soft.soft_fade.fade(light_params):
             continue  # Scene Studio fades this light itself, in steps (runs in the background)
 
         task = hass.services.async_call(
@@ -166,6 +179,16 @@ async def apply_preset(
         tasks.append(task)
 
     await asyncio.gather(*tasks)
+
+
+async def _gradient_or_one_color(hass, gradients, colors, ordered, light_params, next_color, brighten_deep, lighten_deep):
+    """Send the gradient; if it could not be sent, the lamp gets its one color like any other lamp."""
+    entity_id = light_params["entity_id"]
+    if await gradients.async_apply(entity_id, colors, light_params["brightness"], light_params["transition"], ordered):
+        return
+    params = dict(light_params)
+    params["xy_color"], params["brightness"] = deep_color(next_color, params["brightness"], brighten_deep, lighten_deep)
+    await hass.services.async_call("light", "turn_on", params, blocking=False)
 
 
 async def apply_light_effects(hass, light_effects, light_entity_ids, transition):

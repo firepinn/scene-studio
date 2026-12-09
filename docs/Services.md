@@ -31,7 +31,7 @@ Applies a preset once.
 | `light_brightness` | | Brightness in percent per light, e.g. `{light.strip: 20}`; 0 = off at the start |
 | `light_effects` | | Effect per light, e.g. `{light.nanoleaf: Moonlight}`: the effect replaces color and brightness ([details](Lights%20of%20a%20scene.md#effects-of-a-light)) |
 | `light_presets` | | WLED preset per light, e.g. `{light.wled_strip: Fireplace}`: the preset of the WLED device replaces color and brightness ([details](Lights%20of%20a%20scene.md#wled-presets)) |
-| `gradient` | | Default `true`: gradient lamps in Zigbee2MQTT show all colors of the preset ([details](Lights%20of%20a%20scene.md#gradient-lamps)); `false` = one color |
+| `gradient` | | Default `true`: gradient lamps in Zigbee2MQTT and WLED segments show all colors of the preset ([details](Lights%20of%20a%20scene.md#gradient-lamps)); `false` = one color |
 | `saturation` | | Color intensity −100 … 100, default 0: more vivid (+) or paler (−) colors, the hue stays ([details](Saved%20scenes.md#color-intensity)) |
 | `brighten_deep` | | `true`: lights in deep colors (red, blue, violet) get more brightness, up to 100 % – see [Deep colors](Saved%20scenes.md#deep-colors) |
 | `lighten_deep` | | 0 … 100: white mixed into deep colors so the room stays bright; bright colors stay as they are |
